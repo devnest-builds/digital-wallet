@@ -1,0 +1,49 @@
+<section class="chat-container">
+  <div class="chat-header">
+    <div>
+      <h2>AI Wallet Assistant</h2>
+      <p>Your personal assistant for budgeting and spending questions</p>
+    </div>
+    <span class="status">● Online</span>
+  </div>
+
+  <div class="chat-messages">
+    @for (message of messages(); track $index) {
+      <div class="message-row" [class.user-row]="message.role === 'user'">
+        <div class="message" [class.user-message]="message.role === 'user'">
+          <span class="message-role">
+            {{ message.role === 'user' ? 'You' : 'AI Assistant' }}
+          </span>
+          <p>{{ message.content }}</p>
+        </div>
+      </div>
+    }
+
+    @if (loading()) {
+      <div class="message-row">
+        <div class="message assistant-message">
+          <span class="message-role">AI Assistant</span>
+          <p>Thinking...</p>
+        </div>
+      </div>
+    }
+  </div>
+
+  @if (error()) {
+    <p class="error-message">{{ error() }}</p>
+  }
+
+  <form class="chat-input" (ngSubmit)="sendMessage()">
+    <input
+      type="text"
+      name="message"
+      [ngModel]="userMessage()"
+      (ngModelChange)="userMessage.set($event)"
+      placeholder="Ask about budgeting, spending or your wallet..."
+      [disabled]="loading()"
+    />
+    <button type="submit" [disabled]="loading() || !userMessage().trim()">
+      Send
+    </button>
+  </form>
+</section>

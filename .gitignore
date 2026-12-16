@@ -62,3 +62,4 @@ Thumbs.db
 .vscode/settings.json
 **/.vscode/settings.json
 .vscode/launch.json
+wallet_backup.sql

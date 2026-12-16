@@ -10,6 +10,12 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./login/login').then((m) => m.Login),
   },
+  {
+  path: 'ai-assistant',
+  canActivate: [authGuard],
+  loadComponent: () =>
+    import('./ai-assistant/ai-assistant').then((m) => m.AiAssistant),
+ },
   { path: '', redirectTo: 'wallet', pathMatch: 'full' },
   {
     path: 'wallet',

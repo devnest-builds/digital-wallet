@@ -2,16 +2,21 @@
   "name": "digital-wallet",
   "version": "0.0.0",
   "scripts": {
-    "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build",
-    "watch": "ng build --watch --configuration development",
-    "test": "ng test",
-    "serve:ssr:shell": "node --import @angular-architects/native-federation/node-preload dist/shell/server/server.mjs",
-    "serve:ssr:wallet": "node --import @angular-architects/native-federation/node-preload dist/wallet/server/server.mjs",
-    "serve:ssr:transfer": "node --import @angular-architects/native-federation/node-preload dist/transfer/server/server.mjs",
-    "serve:ssr:history": "node --import @angular-architects/native-federation/node-preload dist/history/server/server.mjs"
-  },
+  "ng": "ng",
+  "start": "ng serve shell",
+  "start:shell": "ng serve shell",
+  "start:wallet": "ng serve wallet",
+  "start:transfer": "ng serve transfer",
+  "start:history": "ng serve history",
+  "start:all": "concurrently -k -n SHELL,WALLET,TRANSFER,HISTORY -c blue,green,yellow,cyan \"npm run start:shell\" \"npm run start:wallet\" \"npm run start:transfer\" \"npm run start:history\"",
+  "build": "ng build",
+  "watch": "ng build --watch --configuration development",
+  "test": "ng test",
+  "serve:ssr:shell": "node --import @angular-architects/native-federation/node-preload dist/shell/server/server.mjs",
+  "serve:ssr:wallet": "node --import @angular-architects/native-federation/node-preload dist/wallet/server/server.mjs",
+  "serve:ssr:transfer": "node --import @angular-architects/native-federation/node-preload dist/transfer/server/server.mjs",
+  "serve:ssr:history": "node --import @angular-architects/native-federation/node-preload dist/history/server/server.mjs"
+},
   "private": true,
   "packageManager": "npm@11.19.1",
   "dependencies": {
@@ -23,23 +28,24 @@
     "@angular/platform-server": "^22.2.0",
     "@angular/router": "^22.2.0",
     "@angular/ssr": "^22.2.5",
+    "cors": "^2.8.5",
+    "es-module-shims": "^2.8.0",
     "express": "^5.1.0",
     "rxjs": "~7.8.0",
-    "tslib": "^2.3.0",
-    "es-module-shims": "^2.8.0",
-    "cors": "^2.8.5"
+    "tslib": "^2.3.0"
   },
   "devDependencies": {
     "@angular-architects/native-federation": "~22.2.0",
     "@angular/build": "^22.2.5",
     "@angular/cli": "^22.2.5",
     "@angular/compiler-cli": "^22.2.0",
+    "@softarc/native-federation-orchestrator": "^4.8.0",
     "@types/express": "^5.0.1",
     "@types/node": "^22.12.0",
+    "concurrently": "^10.1.0",
     "jsdom": "^30.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
-    "vitest": "^5.0.0",
-    "@softarc/native-federation-orchestrator": "^4.8.0"
+    "vitest": "^5.0.0"
   }
 }

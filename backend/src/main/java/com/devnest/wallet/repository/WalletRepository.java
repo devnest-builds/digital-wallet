@@ -11,8 +11,10 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.Optional;
+import java.util.List;
 
 public interface WalletRepository extends JpaRepository<Wallet, Long> {
+    List<Wallet> findByOwner_Email(String email);
 
     Optional<Wallet> findByAccountNumber(String accountNumber);
 
@@ -22,5 +24,13 @@ public interface WalletRepository extends JpaRepository<Wallet, Long> {
     @Query("SELECT w FROM Wallet w WHERE w.accountNumber = :accountNumber")
     Optional<Wallet> findByAccountNumberForUpdate(
             @Param("accountNumber") String accountNumber
+    );
+    Optional<Wallet> findByAccountNumberAndOwner_Email(
+        String accountNumber,
+        String email
+    );
+    boolean existsByAccountNumberAndOwner_Email(
+    String accountNumber,
+    String email
     );
 }

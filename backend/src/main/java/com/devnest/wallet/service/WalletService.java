@@ -19,6 +19,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import com.devnest.wallet.event.TransferCompletedEvent;
 import org.springframework.context.ApplicationEventPublisher;
+import com.devnest.wallet.repository.AppUserRepository;
 
 @Service
 public class WalletService {
@@ -26,22 +27,30 @@ public class WalletService {
     private final WalletRepository walletRepository;
     private final WalletTransactionRepository transactionRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final AppUserRepository appUserRepository;
 
     public WalletService(
             WalletRepository walletRepository,
             WalletTransactionRepository transactionRepository,
-            ApplicationEventPublisher eventPublisher) {
+            ApplicationEventPublisher eventPublisher,
+            AppUserRepository appUserRepository) {
         this.walletRepository = walletRepository;
         this.transactionRepository = transactionRepository;
         this.eventPublisher = eventPublisher;
+        this.appUserRepository = appUserRepository;
     }
 
-    @Transactional(readOnly = true)
-    @Cacheable(cacheNames = "walletBalance", key = "#p0")
-    public WalletResponse getWalletByAccountNumber(String accountNumber) {
-        System.out.println("CACHE MISS - Fetching wallet from DATABASE: " + accountNumber);
+        @Transactional(readOnly = true)
+        @Cacheable(
+        cacheNames = "walletBalance",
+        key = "#p1 + ':' + #p0"
+        )
+        public WalletResponse getWalletByAccountNumber(
+                String accountNumber,
+                String email) {
 
-        Wallet wallet = walletRepository.findByAccountNumber(accountNumber)
+        Wallet wallet = walletRepository
+                .findByAccountNumberAndOwner_Email(accountNumber, email)
                 .orElseThrow(() -> new WalletNotFoundException(
                         "Wallet not found for account: " + accountNumber
                 ));
@@ -51,48 +60,59 @@ public class WalletService {
                 wallet.getAccountNumber(),
                 wallet.getBalance()
         );
-    }
+        }
 
     @Transactional
-    @CacheEvict(cacheNames = "walletBalance", key = "#p0.accountNumber()")
-    public WalletResponse createWallet(WalletRequest request) {
+@CacheEvict(
+    cacheNames = "walletBalance",
+    key = "#p1 + ':' + #p0.accountNumber()"
+)
+public WalletResponse createWallet(
+        WalletRequest request,
+        String email) {
 
-        if (request.balance() == null ||
-                request.balance().compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException(
-                    "Wallet balance cannot be negative or null"
-            );
-        }
-
-        if (walletRepository.existsByAccountNumber(request.accountNumber())) {
-            throw new WalletAlreadyExistsException(
-                    "Wallet already exists for account: " + request.accountNumber()
-            );
-        }
-
-        Wallet wallet = new Wallet();
-        wallet.setAccountNumber(request.accountNumber());
-        wallet.setBalance(request.balance());
-
-        Wallet savedWallet = walletRepository.save(wallet);
-
-        return new WalletResponse(
-                savedWallet.getId(),
-                savedWallet.getAccountNumber(),
-                savedWallet.getBalance()
+    if (request.balance() == null ||
+            request.balance().compareTo(BigDecimal.ZERO) < 0) {
+        throw new IllegalArgumentException(
+                "Wallet balance cannot be negative or null"
         );
     }
 
+    if (walletRepository.existsByAccountNumber(request.accountNumber())) {
+        throw new WalletAlreadyExistsException(
+                "Wallet already exists for account: " + request.accountNumber()
+        );
+    }
+
+    var owner = appUserRepository.findByEmail(email)
+            .orElseThrow(() -> new IllegalArgumentException(
+                    "Authenticated user not found"
+            ));
+
+    Wallet wallet = new Wallet();
+    wallet.setAccountNumber(request.accountNumber());
+    wallet.setBalance(request.balance());
+    wallet.setOwner(owner);
+
+    Wallet savedWallet = walletRepository.save(wallet);
+
+    return new WalletResponse(
+            savedWallet.getId(),
+            savedWallet.getAccountNumber(),
+            savedWallet.getBalance()
+    );
+}
     @Transactional
     @Caching(evict = {
-            @CacheEvict(cacheNames = "walletBalance",
-                    key = "#p0.fromAccount()"),
-            @CacheEvict(cacheNames = "walletBalance",
-                    key = "#p0.toAccount()")
+            @CacheEvict(
+        cacheNames = "walletBalance",
+        allEntries = true
+)
     })
     public TransferResponse transfer(
             TransferRequest request,
-            String idempotencyKey) {
+            String idempotencyKey,
+            String email) {
 
         // 1. Validate transfer request.
 
@@ -132,8 +152,18 @@ public class WalletService {
             throw new IllegalArgumentException(
                     "Idempotency key cannot exceed 100 characters"
             );
-        }
+        }// Verify sender ownership before checking idempotency.
+        boolean isSenderOwner = walletRepository
+                .existsByAccountNumberAndOwner_Email(
+                        request.fromAccount(),
+                        email
+                );
 
+        if (!isSenderOwner) {
+        throw new WalletNotFoundException(
+                "Wallet not found for account: " + request.fromAccount()
+        );
+        }
         // 2. Check whether this request was already processed.
 
         if (idempotencyKey != null) {
@@ -172,6 +202,13 @@ public class WalletService {
 
         Wallet receiver = request.toAccount().equals(firstAccount)
                 ? firstWallet : secondWallet;
+
+        // Verify that the authenticated user owns the sender wallet.
+        if (!sender.getOwner().getEmail().equals(email)) {
+        throw new WalletNotFoundException(
+                "Wallet not found for account: " + request.fromAccount()
+        );
+        }
 
         // 4. Check again after obtaining locks.
         // This handles simultaneous retries with the same key.
@@ -254,12 +291,19 @@ public class WalletService {
 
     @Transactional(readOnly = true)
     public List<TransactionHistoryResponse> getTransactionHistory(
-            String accountNumber,
-            String type,
-            LocalDateTime fromDate,
-            LocalDateTime toDate,
-            String search) {
-
+        String accountNumber,
+        String email,
+        String type,
+        LocalDateTime fromDate,
+        LocalDateTime toDate,
+        String search) {
+        boolean isOwner = walletRepository
+        .existsByAccountNumberAndOwner_Email(accountNumber, email);
+        if (!isOwner) {
+        throw new WalletNotFoundException(
+                "Wallet not found for account: " + accountNumber
+        );
+        }
         if (fromDate != null && toDate != null &&
                 fromDate.isAfter(toDate)) {
             throw new IllegalArgumentException(
